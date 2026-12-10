@@ -1,7 +1,7 @@
 from dataclasses import replace
 import unittest
 
-from shadowbench.library.glyphs import BenchError
+from shadowbench.library.glyphs import BenchError, Point
 from shadowbench.press.impression import Pull
 from shadowbench.press.outfeed import all_pockets, inspect
 from shadowbench.press.projection import overlay_draft, print_receipt
@@ -37,9 +37,37 @@ class TestPress(unittest.TestCase):
         result = inspect(Pull.read(raw, card), card)
         self.assertEqual(result['status'], 'held')
         self.assertEqual(result['shortages'], ['white'])
+        self.assertEqual(result['missing_marks'],
+                         [{'backing': 'white', 'glyph': 'fish', 'missing': [[2, 1]]}])
         self.assertIsNone(result['product'])
         with self.assertRaisesRegex(BenchError, 'no approved print'):
             print_receipt(result, card)
+
+    def test_coverage_uses_issued_points_not_mark_counts(self):
+        pull, card = sample_pull()
+        shifted = Pull.read(source('fish-shifted.json'), card)
+        result = inspect(shifted, card)
+        self.assertEqual(result['status'], 'held')
+        self.assertEqual(result['missing_marks'][0]['missing'], [[2, 1]])
+        # an extra valid grid point is harmless once required points are covered
+        extra = replace(pull, impressions=(replace(pull.impressions[0],
+                                                   marks=pull.impressions[0].marks + (Point(0, 0),)),))
+        self.assertEqual(inspect(extra, card)['status'], 'pressed')
+
+    def test_double_sided_faces_are_verified_against_their_own_backing(self):
+        pull, card = sample_pull('flip')
+        first, second = pull.impressions
+        # same count on each face, but first face substitutes a foreign point
+        swapped_first = replace(first, marks=tuple(sorted(set(first.marks) - {Point(1, 1)} | {Point(0, 0)})))
+        bad = replace(pull, impressions=(swapped_first, second))
+        result = inspect(bad, card)
+        self.assertEqual(result['shortages'], ['white'])
+        self.assertEqual(result['missing_marks'],
+                         [{'backing': 'white', 'glyph': 'fish', 'missing': [[1, 1]]}])
+        # a missing second-face point cannot be covered by the first face
+        short_second = replace(second, marks=second.marks[:-1])
+        other = inspect(replace(pull, impressions=(first, short_second)), card)
+        self.assertEqual(other['missing_marks'][0]['backing'], 'linen')
 
     def test_overlay_reads_current_impression_and_master_independently(self):
         _, card = sample_pull()

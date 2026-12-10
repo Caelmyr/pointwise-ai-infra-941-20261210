@@ -8,7 +8,6 @@ from shadowbench.library.glyphs import BenchError
 
 from tests.support import sample_book, sample_folder, sample_scene, source
 
-
 class TestDispatch(unittest.TestCase):
     def test_envelope_roundtrips_pinned_source_material(self):
         envelope = sample_folder('flip')

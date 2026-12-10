@@ -37,10 +37,18 @@ def inspect(pull, card):
     if bench is None:
         raise BenchError(f'unrecognized bench {pull.bench}')
     bench.check_labels(pull, card)
-    shortages = [impression.backing for impression, face in zip(pull.impressions, card.faces)
-                 if len(impression.marks) < len(face.marks)]
+    shortages, missing_marks = [], []
+    for impression, face, backing in zip(pull.impressions, card.faces, card.backing):
+        required = set(face.marks)
+        received = set(impression.marks)
+        absent = sorted(required - received)
+        if absent:
+            shortages.append(backing)
+            missing_marks.append({'backing': backing, 'glyph': face.key,
+                                  'missing': [point.wire() for point in absent]})
     return {'receipt': pull.receipt, 'envelope': pull.envelope, 'card': pull.card, 'bench': bench.name,
             'status': 'held' if shortages else 'pressed', 'shortages': shortages,
+            'missing_marks': missing_marks,
             'product': None if shortages else bench.product(pull, card)}
 
 

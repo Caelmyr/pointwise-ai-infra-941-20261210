@@ -10,6 +10,7 @@ from ..numbers import truth_panel
 from ..library import BenchError
 from ..numbers import direction_ledger, readout
 from ..numbers import call_table, summarize
+from ..numbers import approved_lamps, lamp_verification, scene_verification
 from ..press import Pull, matching_pull
 from ..press import overlay_draft, print_receipt
 from ..readings import Review
@@ -38,16 +39,47 @@ class Operator:
 
     def report(self, scene):
         sheet, catalog = self.room.scene(scene)
-        return summarize(Review.build(sheet, catalog), catalog)
+        review = Review.build(sheet, catalog)
+        return {**summarize(review, catalog), 'verification': scene_verification(review, catalog)}
 
     def materials(self, scene, lamp=None):
         sheet, catalog = self.room.scene(scene)
         review = Review.build(sheet, catalog)
+        verification = scene_verification(review, catalog)
         if lamp is not None:
             return {'scene': scene, 'direction_notes': readout(review, catalog, lamp),
                     'calls': call_table(review, lamp), 'by_truth': truth_panel(review, catalog, lamp),
-                    'exceptions': exception_sheet(review, lamp), 'review': review.wire()}
-        return {'scene': scene, 'direction_notes': direction_ledger(review, catalog), 'review': review.wire()}
+                    'exceptions': exception_sheet(review, lamp), 'review': review.wire(),
+                    'verification': lamp_verification(review, catalog, lamp)}
+        return {'scene': scene, 'direction_notes': direction_ledger(review, catalog),
+                'review': review.wire(), 'verification': verification}
+
+    def verification(self, scene):
+        sheet, catalog = self.room.scene(scene)
+        return {'scene': scene, 'verification': scene_verification(Review.build(sheet, catalog), catalog)}
+
+    def envelope_evidence(self, envelope):
+        folder = self.room.envelope(envelope)
+        sheet, catalog = self.room.scene(folder.scene)
+        verification = scene_verification(Review.build(sheet, catalog), catalog)
+        approved = approved_lamps(verification)
+        cards = []
+        for card in folder.cards:
+            row = next(item for item in verification if item['lamp'] == card.lamp)
+            if card.lamp in approved:
+                face_keys = {glyph.key for glyph in card.faces}
+                backed = [pair for pair in row['support']
+                          if pair['first'] in face_keys or pair['second'] in face_keys]
+                status, reasons = 'approved', []
+            else:
+                backed, status, reasons = [], 'pending', row['reasons']
+            cards.append({'card': card.number, 'lamp': card.lamp, 'style': card.style,
+                          'status': status, 'reasons': reasons,
+                          'slips': sorted({slip for pair in backed
+                                           for slip in (*pair['first_slips'], *pair['second_slips'])}),
+                          'trials': sorted({pair['trial'] for pair in backed})})
+        return {'envelope': folder.name, 'scene': folder.scene,
+                'verification': verification, 'cards': cards}
 
     def proof(self, book, prefix=""):
         return proof_page(self.room.book(book), prefix)
@@ -69,7 +101,10 @@ class Operator:
 
     def prepare(self, order):
         envelope = self.room.file_order(order)
-        return {'bundle': envelope.wire(), 'previews': {card.number: card.preview() for card in envelope.cards}}
+        evidence = self.envelope_evidence(envelope.name)
+        return {'bundle': envelope.wire(),
+                'previews': {card.number: card.preview() for card in envelope.cards},
+                'evidence': evidence['cards']}
 
     def preview_pull(self, envelope, card, receipt):
         folder = self.room.envelope(envelope)

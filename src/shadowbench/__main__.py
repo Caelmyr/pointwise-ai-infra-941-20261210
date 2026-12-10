@@ -29,6 +29,8 @@ def parser():
         'report': (('scene',), lambda op, a: op.report(a.scene)),
         'materials': (('scene', 'lamp?'), lambda op, a: op.materials(a.scene, a.lamp)),
         'envelope': (('file',), lambda op, a: op.prepare(file_json(a.file))),
+        'verify': (('scene',), lambda op, a: op.verification(a.scene)),
+        'evidence': (('envelope',), lambda op, a: op.envelope_evidence(a.envelope)),
         'sheet': (('envelope', 'card', 'receipt'), lambda op, a: op.preview_pull(a.envelope, a.card, a.receipt)),
         'pull': (('file',), lambda op, a: op.press(file_json(a.file))),
         'tray': (('envelope',), lambda op, a: op.tray(a.envelope)),

@@ -8,7 +8,6 @@ from shadowbench.library.glyphs import BenchError
 
 from tests.support import prepared, sample_book, sample_pull, sample_scene, source
 
-
 class TestArchive(unittest.TestCase):
     def test_restart_loads_original_edition_and_attempt_order(self):
         with prepared() as (path, room):
@@ -67,6 +66,22 @@ class TestArchive(unittest.TestCase):
             with self.assertRaisesRegex(BenchError, 'different content'):
                 room.submit(second.wire())
             self.assertEqual(room.inventory('demo-flip')['pulls'], [])
+
+    def test_unverified_lamp_blocks_the_order_without_archiving_it(self):
+        with prepared() as (_, room):
+            room.save_scene(sample_scene('quiet'))
+            order = source('solo-order.json')
+            order['envelope'] = 'blocked-solo'
+            order['scene'] = 'quiet'
+            with self.assertRaisesRegex(BenchError, 'direction-not-rare'):
+                room.file_order(order)
+            with self.assertRaisesRegex(BenchError, 'absent'):
+                room.envelope('blocked-solo')
+            # a fixed-lamp order is refused even when its scene has swappable approval
+            fixed = source('flip-order.json')
+            fixed['cards'][0]['lamp'] = 'fixed'
+            with self.assertRaisesRegex(BenchError, 'fixed-lamp'):
+                room.file_order(fixed)
 
     def test_store_has_relational_foreign_keys_and_uses_wal(self):
         with prepared() as (_, room):

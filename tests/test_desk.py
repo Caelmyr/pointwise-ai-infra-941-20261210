@@ -76,8 +76,13 @@ class TestDesk(unittest.TestCase):
 
                     self.assertTrue(read('/healthz')['ready'])
                     self.assertIn('/pull', read('/routes')['post'])
+                    self.assertIn('/verify/{scene}', read('/routes')['get'])
+                    self.assertEqual(
+                        {row['lamp']: row['status'] for row in read('/verify/loop')['verification']},
+                        {'fixed': 'pending', 'mist': 'approved'})
                     self.assertEqual(read('/materials/loop?lamp=mist')['direction_notes']['changed'], 12)
                     self.assertEqual(read('/envelope', source('solo-order.json'))['bundle']['envelope'], 'demo-solo')
+                    self.assertEqual(read('/evidence/demo-solo')['cards'][0]['status'], 'approved')
                     self.assertEqual(read('/pull', source('fish-short.json'))['status'], 'held')
                     self.assertEqual(read('/tray/demo-solo')['pockets'][0]['status'], 'held')
                     self.assertEqual(read('/receipt/short-fish')['submitted']['bench'], 'trace')

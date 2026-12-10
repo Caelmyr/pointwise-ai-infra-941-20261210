@@ -7,9 +7,10 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from shadowbench.desk.operator import Operator
+from shadowbench.dispatch.folder import pack
 from shadowbench.library.glyphs import BenchError
 
-from tests.support import copy_workshop, run_cli, source
+from tests.support import copy_workshop, run_cli, sample_book, sample_scene, source
 
 
 class TestWorkflows(unittest.TestCase):
@@ -99,13 +100,76 @@ class TestWorkflows(unittest.TestCase):
         self.assertEqual(printed['copy'].count('■'), 3)
         self.assertEqual(Operator(self.db).tray('demo-solo')['pockets'][0]['attempts'], 2)
 
-    def test_fixed_lamp_and_swappable_lamp_respect_distinct_backing_order(self):
+    def test_unverified_scene_cannot_release_its_envelope(self):
+        order = source('solo-order.json')
+        order['envelope'] = 'quiet-solo'
+        order['scene'] = 'quiet'
+        with self.assertRaisesRegex(BenchError, 'direction-not-rare'):
+            self.workroom.prepare(order)
+        # no partial envelope reached the archive
+        with self.assertRaisesRegex(BenchError, 'absent'):
+            self.workroom.room.envelope('quiet-solo')
+        verify = self.workroom.verification('loop')['verification']
+        self.assertEqual({row['lamp']: row['status'] for row in verify},
+                         {'fixed': 'pending', 'mist': 'approved'})
+
+    def test_evidence_tracks_supporting_slips_back_to_the_register(self):
+        bundle = self.workroom.prepare(source('solo-order.json'))
+        evidence = {row['card']: row for row in bundle['evidence']}
+        fish = evidence['fish']
+        self.assertEqual(fish['status'], 'approved')
+        self.assertIn('p01-wb', fish['slips'])
+        self.assertIn('p12-l', fish['slips'])
+        via_route = self.workroom.envelope_evidence('demo-solo')['cards']
+        self.assertEqual([row['status'] for row in via_route], ['approved', 'approved', 'approved'])
+
+    def test_shifted_sheet_with_right_count_still_fails_required_mark_coverage(self):
+        self.workroom.prepare(source('solo-order.json'))
+        shifted = self.workroom.press(source('fish-shifted.json'))
+        self.assertEqual(shifted['status'], 'held')
+        self.assertEqual(shifted['missing_marks'],
+                         [{'backing': 'white', 'glyph': 'fish', 'missing': [[2, 1]]}])
+        # the tray holds it; no product leaves
+        self.assertIsNone(shifted['product'])
+        ready = self.workroom.preview_pull('demo-solo', 'fish', 'made-whole')
+        self.assertEqual(self.workroom.press(ready)['status'], 'pressed')
+        reopened = Operator(self.db).tray('demo-solo')['pockets'][0]
+        self.assertEqual(reopened['receipt'], 'made-whole')
+        # both the bad attempt and the repair remain readable after reopen
+        record = Operator(self.db).room.pull_record('wrong-fish')
+        self.assertEqual(record['outcome']['missing_marks'][0]['missing'], [[2, 1]])
+        self.assertEqual(Operator(self.db).room.pull_record('made-whole')['outcome']['status'], 'pressed')
+
+    def test_extra_grid_marks_are_allowed_when_required_marks_are_covered(self):
+        self.workroom.prepare(source('solo-order.json'))
+        pull = self.workroom.preview_pull('demo-solo', 'fish', 'extra-mark')
+        pull['impressions'][0]['marks'].append([0, 0])
+        outcome = self.workroom.press(pull)
+        self.assertEqual(outcome['status'], 'pressed')
+        self.assertEqual(len(outcome['product']['outline']['marks']), 4)
+
+    def test_flip_faces_are_checked_independently(self):
+        self.workroom.prepare(source('flip-order.json'))
+        pull = self.workroom.preview_pull('demo-flip', 'fish-leaf', 'split-short')
+        pull['impressions'][1]['marks'].pop()
+        outcome = self.workroom.press(pull)
+        self.assertEqual(outcome['status'], 'held')
+        self.assertEqual(outcome['shortages'], ['linen'])
+        self.assertEqual(outcome['missing_marks'][0]['backing'], 'linen')
+        # covering the missing point on the second face releases the double-sided product
+        repair = self.workroom.preview_pull('demo-flip', 'fish-leaf', 'split-whole')
+        pressed = self.workroom.press(repair)
+        self.assertEqual(pressed['status'], 'pressed')
+        self.assertEqual(pressed['product']['format'], 'backing-reenactment')
+
+    def test_fixed_lamp_envelope_stays_pending_without_verification(self):
+        from shadowbench.press import matching_pull
+
         data = source('flip-order.json')
         data['cards'][0]['lamp'] = 'fixed'
-        self.workroom.prepare(data)
-        issue = self.workroom.preview_pull('demo-flip', 'fish-leaf', 'fixed-scan')
-        self.assertEqual([face['backing'] for face in issue['impressions']], ['red', 'linen'])
-        returned = self.workroom.press(issue)
-        self.assertEqual(returned['product']['from']['backing'], 'red')
-        self.assertEqual(returned['product']['to']['backing'], 'linen')
-        self.assertEqual(self.workroom.print_copy('fixed-scan')['pages'], 2)
+        with self.assertRaisesRegex(BenchError, 'fixed-lamp'):
+            self.workroom.prepare(data)
+        # the fixed lamp's natural backing order is still pinned on the card
+        folder = pack(data, sample_book(), sample_scene())
+        pull = matching_pull(folder, folder.card('fish-leaf'), 'fixed-scan')
+        self.assertEqual([face['backing'] for face in pull.wire()['impressions']], ['red', 'linen'])

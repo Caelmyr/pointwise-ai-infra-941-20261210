@@ -5,9 +5,10 @@ from .filing import Filing, archive_payload, encode, unpack_prior
 from ..dispatch import Envelope, pack
 from ..library import Catalog
 from ..library import BenchError, identifier
+from ..numbers import approved_lamps, scene_verification
 from ..press import Pull
 from ..press import all_pockets, inspect
-from ..readings import Sheet
+from ..readings import Review, Sheet
 
 
 class Workroom:
@@ -49,6 +50,7 @@ class Workroom:
         if not isinstance(order, dict) or 'scene' not in order:
             raise BenchError('the order requires a scene')
         sheet, catalog = self.scene(order['scene'])
+        self.require_approval(order, sheet, catalog)
         envelope = pack(order, catalog, sheet)
         with self.filing.connection(write=True) as db:
             existing = db.execute('SELECT payload FROM envelope WHERE name=?', (envelope.name,)).fetchone()
@@ -60,6 +62,23 @@ class Workroom:
     def envelope(self, key):
         with self.filing.connection() as db:
             return self._envelope(db, key)
+
+    def require_approval(self, order, sheet, catalog):
+        """Refuse sample release until the card's own lamp is verified."""
+        cards = order.get('cards')
+        if not isinstance(cards, list):
+            raise BenchError('the order must contain 1–64 cards')
+        verification = scene_verification(Review.build(sheet, catalog), catalog)
+        by_lamp = approved_lamps(verification)
+        blocked = []
+        for row in cards:
+            lamp = identifier(row['lamp']) if isinstance(row, dict) and isinstance(row.get('lamp'), str) else ''
+            if lamp not in by_lamp:
+                detail = next((item for item in verification if item['lamp'] == lamp), None)
+                blocked.append({'lamp': lamp, 'reasons': detail['reasons'] if detail else ['unknown-lamp']})
+        if blocked:
+            raise BenchError('the envelope stays pending until its lamps are verified: '
+                             + ', '.join(f"{row['lamp']} ({'|'.join(row['reasons'])})" for row in blocked))
 
     def _envelope(self, db, key):
         row = db.execute('SELECT payload FROM envelope WHERE name=?', (identifier(key),)).fetchone()

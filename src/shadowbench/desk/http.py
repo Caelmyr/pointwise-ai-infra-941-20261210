@@ -15,9 +15,14 @@ def endpoint(op, path, query):
     if parts in (['healthz'], ['health']):
         return {'counter': 'shadowbench', 'ready': True}
     if parts == ['routes']:
-        return {'get': ['/healthz', '/report/{scene}', '/materials/{scene}', '/tray/{envelope}',
+        return {'get': ['/healthz', '/report/{scene}', '/verify/{scene}', '/materials/{scene}',
+                        '/evidence/{envelope}', '/tray/{envelope}',
                         '/labels/{envelope}', '/print/{receipt}', '/receipt/{receipt}'],
                 'post': ['/book', '/scene/{book}', '/envelope', '/pull']}
+    if len(parts) == 2 and parts[0] == 'verify':
+        return op.verification(parts[1])
+    if len(parts) == 2 and parts[0] == 'evidence':
+        return op.envelope_evidence(parts[1])
     if len(parts) == 2 and parts[0] == 'labels':
         return op.dispatch_labels(parts[1])
     if len(parts) == 2 and parts[0] == 'print':
