@@ -1,0 +1,33 @@
+{
+  "envelope": "demo-solo",
+  "scene": "loop",
+  "cards": [
+    {
+      "number": "fish",
+      "lamp": "mist",
+      "style": "solo",
+      "glyphs": [
+        "fish"
+      ],
+      "note": "排练领样"
+    },
+    {
+      "number": "leaf",
+      "lamp": "mist",
+      "style": "solo",
+      "glyphs": [
+        "leaf"
+      ],
+      "note": "排练领样"
+    },
+    {
+      "number": "bird",
+      "lamp": "mist",
+      "style": "solo",
+      "glyphs": [
+        "bird"
+      ],
+      "note": "排练领样"
+    }
+  ]
+}

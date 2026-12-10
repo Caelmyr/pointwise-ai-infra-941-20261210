@@ -1,0 +1,36 @@
+{
+  "envelope": "demo-flip",
+  "scene": "loop",
+  "cards": [
+    {
+      "number": "fish-leaf",
+      "lamp": "mist",
+      "style": "flip",
+      "glyphs": [
+        "fish",
+        "leaf"
+      ],
+      "note": "排练领样"
+    },
+    {
+      "number": "leaf-bird",
+      "lamp": "mist",
+      "style": "flip",
+      "glyphs": [
+        "leaf",
+        "bird"
+      ],
+      "note": "排练领样"
+    },
+    {
+      "number": "bird-fish",
+      "lamp": "mist",
+      "style": "flip",
+      "glyphs": [
+        "bird",
+        "fish"
+      ],
+      "note": "排练领样"
+    }
+  ]
+}

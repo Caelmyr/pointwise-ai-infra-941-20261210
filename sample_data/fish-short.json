@@ -1,0 +1,22 @@
+{
+  "receipt": "short-fish",
+  "envelope": "demo-solo",
+  "card": "fish",
+  "bench": "trace",
+  "impressions": [
+    {
+      "backing": "white",
+      "glyph": "fish",
+      "marks": [
+        [
+          1,
+          1
+        ],
+        [
+          4,
+          2
+        ]
+      ]
+    }
+  ]
+}

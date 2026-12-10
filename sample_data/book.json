@@ -1,0 +1,111 @@
+{
+  "book": "autumn",
+  "width": 6,
+  "height": 5,
+  "glyphs": [
+    {
+      "key": "fish",
+      "label": "鱼",
+      "marks": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          4,
+          2
+        ]
+      ]
+    },
+    {
+      "key": "leaf",
+      "label": "叶",
+      "marks": [
+        [
+          3,
+          1
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "key": "bird",
+      "label": "鸟",
+      "marks": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    {
+      "key": "moon",
+      "label": "月",
+      "marks": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "key": "cloud",
+      "label": "云",
+      "marks": [
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    }
+  ],
+  "lamps": [
+    {
+      "key": "mist",
+      "first": "white",
+      "second": "linen",
+      "swappable": true
+    },
+    {
+      "key": "fixed",
+      "first": "red",
+      "second": "linen",
+      "swappable": false
+    }
+  ]
+}
